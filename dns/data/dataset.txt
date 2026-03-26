@@ -1,0 +1,7 @@
+domain,label
+google.com,0
+facebook.com,0
+amazon.in,0
+ajd92kskqwe.biz,1
+xk39sladf.ru,1
+secure-login-paypal123.ru,1
