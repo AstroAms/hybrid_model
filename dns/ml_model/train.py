@@ -1,6 +1,9 @@
+from xml.parsers.expat import model
+
 import pandas as pd
 import pickle
 import os
+import joblib
 
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.model_selection import train_test_split
@@ -37,5 +40,5 @@ os.makedirs("models", exist_ok=True)
 pickle.dump(bert_model, open("models/bert_model.pkl", "wb"))
 pickle.dump(feature_model, open("models/feature_model.pkl", "wb"))
 pickle.dump(vectorizer, open("models/vectorizer.pkl", "wb"))
-
+joblib.dump(bert_model, "models/dns_model.pkl")
 print("✅ ML models trained!")
