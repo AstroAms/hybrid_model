@@ -1,372 +1,494 @@
-# DNS Zero-Trust
+# DNS Zero-Trust Hybrid Security System
 
-A lightweight **Zero-Trust DNS security system** that monitors DNS requests, evaluates domain trust, detects suspicious DNS behavior, and dynamically assigns trust scores to domains.
+A hybrid **DNS security and threat-detection system** that combines rule-based DNS analysis with machine learning to evaluate domain trust and identify potentially malicious or abnormal DNS behavior.
 
-The project is designed as a **local DNS security layer** that can run on a Raspberry Pi or other Linux-based systems and can also be adapted for ESP32-based network security experiments.
+The system acts as a local DNS security layer, inspecting DNS responses and domain characteristics before making a security assessment.
 
-## 🚀 Overview
+## Overview
 
-Traditional DNS resolution generally assumes that a domain request is safe and simply resolves the domain to an IP address.
+DNS is one of the first services contacted when a device accesses a website. Because malicious infrastructure can exploit DNS through techniques such as **Fast-Flux, DNS rebinding, suspicious TTL values, DGA-generated domains, and CNAME abuse**, DNS traffic can provide valuable security signals.
 
-This project follows a **Zero-Trust approach**:
+This project implements a **Zero-Trust approach to DNS**:
 
-> **Never automatically trust a DNS request. Evaluate it before allowing resolution.**
+> **Do not automatically trust a domain. Analyze its behavior and reputation before assigning trust.**
 
-Each DNS request is analyzed using multiple security indicators such as:
+The system combines:
 
-* Domain trust score
-* Fast-Flux behavior
-* Domain Generation Algorithm (DGA) characteristics
-* TTL anomalies
-* DNSSEC validation
+* Rule-based DNS security checks
+* Domain feature extraction
+* Machine-learning prediction
 * VirusTotal reputation
-* Historical trust information
+* Dynamic trust evaluation
+* Multiple DNS resolvers for comparison
 
-The system combines these signals to decide whether a domain should be considered **trusted, suspicious, or potentially malicious**.
+## Key Features
 
-## 🧠 Key Features
+### 🔹 DNS Security Analysis
 
-### 1. DNS Proxy
+The system performs several DNS-level security checks:
 
-The project works as a local DNS proxy/resolver.
+* Fast-Flux detection
+* IP mismatch detection
+* Possible DNS poisoning detection
+* Suspicious TTL detection
+* DNS rebinding detection
+* CNAME hijacking / dangling CNAME detection
+* DGA-style domain detection
+* DNSSEC-related analysis
+* VirusTotal reputation lookup
 
-```text
-Client Device
-      ↓
-DNS Request
-      ↓
-Zero-Trust DNS Proxy
-      ↓
-Security Analysis
-      ↓
-Trust Decision
-      ↓
-DNS Resolution
-```
+### 🔹 Fast-Flux Detection
 
-The proxy intercepts DNS requests and analyzes them before forwarding them for resolution.
+Fast-Flux infrastructure frequently changes the IP addresses associated with a domain.
 
-### 2. Trust Scoring
-
-Each domain can have a dynamic trust score.
-
-Trust can:
-
-* Increase when a domain demonstrates legitimate behavior
-* Decrease when suspicious behavior is detected
-* Be stored for future DNS requests
+The system compares DNS responses and tracks the number of distinct IP addresses returned.
 
 Example:
 
 ```text
-example.com
-Trust Score: 0.82
-Status: Trusted
+Domain
+  ↓
+Multiple DNS Resolvers
+  ↓
+IP Addresses
+  ↓
+Distinct IP Count
+  ↓
+Fast-Flux Analysis
 ```
 
-A suspicious domain might appear as:
+Multiple IPs combined with short TTL values provide an additional Fast-Flux signal.
+
+### 🔹 DGA Detection
+
+Malware may generate random-looking domains using a **Domain Generation Algorithm (DGA)**.
+
+The system uses domain characteristics such as:
+
+* Domain length
+* Digit ratio
+* Character entropy
+
+to identify potentially suspicious domains.
+
+### 🔹 TTL Analysis
+
+Very short DNS TTL values can sometimes indicate rapidly changing infrastructure.
+
+The system checks TTL values and raises an alert when they fall below the configured threshold.
+
+### 🔹 DNS Rebinding Detection
+
+DNS rebinding attacks can cause a public domain to resolve to private or loopback IP addresses.
+
+The system checks DNS responses for private IP addresses such as:
 
 ```text
-random-domain.xyz
-Trust Score: 0.24
-Status: Suspicious
+10.x.x.x
+172.16.x.x
+192.168.x.x
+127.x.x.x
 ```
 
-### 3. Fast-Flux Detection
+and reports potentially suspicious responses.
 
-Fast-Flux networks frequently change the IP addresses associated with a domain.
+### 🔹 IP Mismatch / DNS Poisoning Detection
 
-The system can examine DNS responses and identify unusual IP-address rotation patterns.
-
-This helps detect infrastructure commonly associated with:
-
-* Botnets
-* Malware
-* Phishing infrastructure
-* Command-and-control servers
-
-### 4. DGA Detection
-
-Malware can generate large numbers of seemingly random domain names using a **Domain Generation Algorithm (DGA)**.
-
-The project analyzes domain characteristics to identify potentially algorithmically generated domains.
-
-Indicators can include:
-
-* Unusual domain length
-* High randomness
-* Unusual character distribution
-* Suspicious domain structure
-
-### 5. TTL Anomaly Detection
-
-DNS records use a **Time To Live (TTL)** value to determine how long a DNS response can be cached.
-
-Unusual TTL patterns can provide another security signal.
-
-The project therefore considers TTL behavior when evaluating domain trust.
-
-### 6. DNSSEC Awareness
-
-DNSSEC helps protect DNS responses from tampering by providing authentication of DNS data.
-
-The project considers DNSSEC status as an additional signal in the trust evaluation process.
-
-### 7. VirusTotal Integration
-
-Domains can be checked against **VirusTotal** to obtain an additional reputation signal.
-
-This creates a hybrid approach:
-
-```text
-Local Detection
-      +
-DNS Behavior
-      +
-External Reputation
-      ↓
-Trust Score
-```
-
-This allows the system to combine locally detected behavior with external threat intelligence.
-
-## 🏗️ Project Structure
-
-```text
-dns-zero-trust/
-│
-├── core/
-│   ├── proxy.py
-│   └── ...
-│
-├── detection/
-│   ├── fast_flux.py
-│   ├── dga.py
-│   ├── ttl_anomaly.py
-│   └── ...
-│
-├── trust/
-│   ├── trust_score.py
-│   └── ...
-│
-├── data/
-│   └── trust.json
-│
-├── requirements.txt
-└── README.md
-```
-
-> File names may vary depending on the latest version of the implementation.
-
-## ⚙️ How It Works
-
-The overall pipeline is:
-
-```text
-DNS Query
-   ↓
-DNS Proxy
-   ↓
-Extract Domain Information
-   ↓
-┌─────────────────────────┐
-│ Security Checks         │
-│                         │
-│ • DGA Detection         │
-│ • Fast-Flux Detection   │
-│ • TTL Analysis          │
-│ • DNSSEC Check           │
-│ • VirusTotal Reputation │
-└─────────────────────────┘
-   ↓
-Trust Score Calculation
-   ↓
-┌───────────────────────┐
-│ Trust Decision        │
-│                       │
-│ Trusted               │
-│ Suspicious            │
-│ Block / Investigate   │
-└───────────────────────┘
-   ↓
-DNS Resolution
-```
-
-## 🔐 Zero-Trust Model
-
-Instead of assuming that every DNS request is safe, the system continuously evaluates the request.
-
-A simplified trust model can be represented as:
-
-```text
-Trust Score =
-    Base Trust
-    + Positive Security Signals
-    - Suspicious Behavior
-```
-
-The score can then be used to classify a domain.
+The system queries multiple DNS resolvers and compares their responses.
 
 For example:
 
 ```text
-0.75 – 1.00  → Trusted
-0.40 – 0.74  → Suspicious
-0.00 – 0.39  → High Risk
+Resolver 1 → 142.x.x.x
+Resolver 2 → 192.x.x.x
 ```
 
-The exact thresholds can be adjusted according to the deployment requirements.
+Unexpected differences between resolver responses can indicate a potentially abnormal DNS response.
 
-## 🖥️ Running the Project
+Known CDN domains are handled separately because legitimate CDNs can naturally return different IP addresses.
 
-### 1. Clone the repository
+### 🔹 CNAME Chain Analysis
 
-```bash
-git clone <repository-url>
-cd dns-zero-trust
-```
+The system follows CNAME records and checks for:
 
-### 2. Install dependencies
+* Unusually long CNAME chains
+* Dangling CNAME records
+* Potential subdomain takeover conditions
 
-```bash
-pip install -r requirements.txt
-```
+### 🔹 VirusTotal Integration
 
-### 3. Start the DNS proxy
+The system can query the **VirusTotal API** for domain reputation.
 
-```bash
-python -m core.proxy
-```
+The returned information can include:
 
-The proxy can then listen for DNS requests on the configured DNS port.
+* Malicious detections
+* Suspicious detections
+* Harmless detections
+* Undetected results
+* Domain categories
+* Tags
+* Reputation score
 
-> **Note:** Port 53 normally requires administrator/root privileges on many systems.
+This provides an external threat-intelligence signal alongside the local DNS analysis.
 
-On Linux/Raspberry Pi, the application may need to be started with appropriate privileges.
+## 🤖 Machine Learning Component
 
-## 🧪 Example
-
-A DNS request such as:
+The project also contains a dedicated ML pipeline.
 
 ```text
-example.com
+DNS Domain
+    ↓
+Feature Extraction
+    ↓
+ML Model
+    ↓
+Prediction
+    ↓
+Hybrid Security Decision
 ```
 
-is intercepted by the proxy.
-
-The system evaluates:
+The ML implementation is located inside:
 
 ```text
-Domain characteristics
-        ↓
-DGA check
-        ↓
-Fast-Flux check
-        ↓
-TTL analysis
-        ↓
-DNSSEC status
-        ↓
-VirusTotal reputation
-        ↓
-Trust score
+dns/ml_model/
 ```
 
-The resulting trust information can then be used to determine how the DNS request should be handled.
+It contains:
 
-## 🛡️ Threats Addressed
+```text
+ml_model/
+├── feature_extractor.py
+├── train.py
+├── predict.py
+└── models/
+```
 
-The project focuses on detecting DNS-related indicators associated with:
+### Feature Extraction
 
-* Malicious domains
-* Domain Generation Algorithms
-* Fast-Flux networks
-* DNS manipulation
-* Suspicious DNS behavior
-* Compromised infrastructure
-* Phishing and malware domains
+`feature_extractor.py` extracts relevant characteristics from domains and DNS-related information for use by the ML model.
 
-## 🍓 Raspberry Pi Deployment
+### Model Training
 
-One of the intended deployment targets is a **Raspberry Pi acting as a network-level DNS security gateway**.
+`train.py` is responsible for training the machine-learning model using the extracted features.
+
+### Prediction
+
+`predict.py` loads the trained model and generates predictions for domains evaluated by the DNS security system.
+
+### Models
+
+The `models/` directory stores the trained model artifacts used during prediction.
+
+## 🏗️ Project Structure
+
+```text
+hybrid_model/
+│
+├── README.md
+│
+└── dns/
+    │
+    ├── main.py
+    ├── test.py
+    │
+    ├── data/
+    │
+    └── ml_model/
+        │
+        ├── feature_extractor.py
+        ├── train.py
+        ├── predict.py
+        │
+        └── models/
+```
+
+### File Description
+
+| File / Directory       | Purpose                    |
+| ---------------------- | -------------------------- |
+| `dns/main.py`          | Main DNS security engine   |
+| `dns/test.py`          | Testing and validation     |
+| `dns/data/`            | Stores project data        |
+| `dns/ml_model/`        | Machine-learning component |
+| `feature_extractor.py` | Extracts ML features       |
+| `train.py`             | Trains the ML model        |
+| `predict.py`           | Performs domain prediction |
+| `models/`              | Stores trained model files |
+
+## 🔄 System Pipeline
+
+The complete system can be represented as:
+
+```text
+                 DNS Request
+                      │
+                      ▼
+                DNS Analysis
+                      │
+          ┌───────────┴───────────┐
+          │                       │
+          ▼                       ▼
+   Rule-Based Checks        ML Prediction
+          │                       │
+          │               ┌───────┴───────┐
+          │               │               │
+          │               ▼               ▼
+          │        Feature Extraction   Model
+          │                               │
+          └───────────────┬───────────────┘
+                          │
+                          ▼
+                  Hybrid Evaluation
+                          │
+             ┌────────────┼────────────┐
+             │            │            │
+             ▼            ▼            ▼
+          DNS Data    VirusTotal   Trust Analysis
+             │            │            │
+             └────────────┴────────────┘
+                          │
+                          ▼
+                  Security Decision
+```
+
+## 🔐 Hybrid Security Approach
+
+The main strength of the project is the combination of **deterministic security rules and machine learning**.
+
+### Rule-Based Layer
+
+Useful for clearly identifiable conditions:
+
+```text
+Short TTL
+Multiple IPs
+Private IP response
+Suspicious CNAME
+DNS resolver mismatch
+High-entropy domain
+```
+
+### ML Layer
+
+Useful for recognizing patterns that may not be captured by a single rule.
+
+```text
+Domain Features
+      ↓
+Machine Learning Model
+      ↓
+Prediction
+```
+
+### External Intelligence
+
+VirusTotal provides another independent signal:
+
+```text
+Local Analysis
+      +
+Machine Learning
+      +
+VirusTotal
+      ↓
+Hybrid Assessment
+```
+
+This reduces dependence on any single detection technique.
+
+## ⚙️ Configuration
+
+The main DNS engine contains configurable thresholds for several detection mechanisms, including:
+
+```text
+Suspicious TTL threshold
+DGA length threshold
+DGA digit ratio
+Entropy threshold
+Fast-Flux IP threshold
+Maximum CNAME chain length
+VirusTotal malicious detection threshold
+```
+
+DNS resolution can use multiple upstream DNS servers, allowing the system to compare responses.
+
+## ▶️ Running the Project
+
+Clone the repository:
+
+```bash
+git clone https://github.com/AstroAms/hybrid_model.git
+cd hybrid_model
+```
+
+Move into the DNS directory:
+
+```bash
+cd dns
+```
+
+Run the main system:
+
+```bash
+python main.py
+```
+
+Run the test file:
+
+```bash
+python test.py
+```
+
+### ML Training
+
+The ML training component is located at:
+
+```text
+dns/ml_model/train.py
+```
+
+Run it from the appropriate project directory:
+
+```bash
+python ml_model/train.py
+```
+
+### ML Prediction
+
+Predictions are handled by:
+
+```text
+dns/ml_model/predict.py
+```
+
+## 🧪 Testing
+
+`test.py` provides a lightweight way to test the DNS security implementation.
+
+Testing should cover both normal and suspicious domains, including scenarios such as:
+
+```text
+Normal domain
+Suspicious high-entropy domain
+Multiple-IP domain
+Short-TTL response
+Private-IP response
+Suspicious CNAME
+```
+
+## 🖥️ Intended Deployment
+
+The system is designed to be suitable for deployment as a **local DNS security gateway**.
+
+A Raspberry Pi can be used as the network's DNS security layer:
 
 ```text
                   Internet
-                     │
-                     ▼
-              ┌─────────────┐
-              │   Router    │
-              └──────┬──────┘
-                     │
-                     ▼
-             ┌───────────────┐
-             │ Raspberry Pi  │
-             │ Zero-Trust    │
-             │ DNS Proxy     │
-             └───────┬───────┘
-                     │
-              ┌──────┴──────┐
-              ▼             ▼
-           Laptop         Phone
+                      │
+                      ▼
+                   Router
+                      │
+                      ▼
+             ┌─────────────────┐
+             │   Raspberry Pi  │
+             │                 │
+             │ Zero-Trust DNS  │
+             │ Security Layer  │
+             └────────┬────────┘
+                      │
+             ┌────────┼────────┐
+             ▼        ▼        ▼
+           Laptop   Phone    IoT Device
 ```
 
-This allows DNS requests from devices on the network to pass through the security layer.
+This allows DNS requests from connected devices to be inspected centrally.
 
-## 🔬 Future Improvements
+## 🛠️ Technologies
 
-Possible future extensions include:
+* Python
+* DNS protocol
+* Socket programming
+* Machine Learning
+* DNSSEC concepts
+* VirusTotal API
+* JSON
+* Raspberry Pi
+* Network Security
+* Zero-Trust Architecture
 
-* Machine-learning-based DNS classification
-* More advanced DGA detection
-* Real-time DNS traffic dashboards
-* Improved Fast-Flux detection
-* Automatic domain blocking
-* DNS-over-HTTPS / DNS-over-TLS support
-* Centralized threat-intelligence feeds
-* Historical DNS analytics
-* Network-wide device identification
-* Automated trust-score decay and recovery
-* ESP32-based lightweight monitoring
+## 🎯 Objectives
 
-## 🎯 Project Goal
-
-The primary goal is to demonstrate how **Zero-Trust principles can be applied to DNS traffic**.
-
-Rather than treating DNS as a simple name-resolution service, the project turns it into an additional security layer capable of continuously evaluating the trustworthiness of requested domains.
-
-## 📚 Technologies Used
-
-* **Python**
-* **DNS / DNS resolution**
-* **Zero-Trust security concepts**
-* **Raspberry Pi**
-* **ESP32 experimentation**
-* **DNSSEC**
-* **VirusTotal API**
-* **JSON-based trust storage**
-* **Network security**
-* **Threat detection**
-
-## 👥 Project Concept
-
-This project combines:
+The project aims to demonstrate how DNS can be used as an additional security layer by combining:
 
 ```text
-Networking
-     +
-Cybersecurity
-     +
-DNS
-     +
+DNS Monitoring
+      +
+Behavioral Analysis
+      +
+Machine Learning
+      +
 Threat Intelligence
-     +
-Zero-Trust Architecture
+      +
+Zero-Trust Principles
 ```
 
-to create a lightweight and adaptable DNS security system.
+The objective is not simply to resolve domains, but to **evaluate their trustworthiness before treating them as safe**.
 
-## ⚠️ Disclaimer
+## 🚀 Future Improvements
 
-This project is intended for **educational, research, and authorized network-security testing purposes**.
+Possible extensions include:
 
-Do not deploy the system to monitor or interfere with networks without appropriate authorization.
+* Real-time DNS monitoring dashboard
+* Automated domain blocking
+* More advanced ML models
+* Improved DGA classification
+* Historical DNS behavior tracking
+* Automatic trust-score decay
+* DNS-over-HTTPS support
+* DNS-over-TLS support
+* Larger threat-intelligence feeds
+* Network-wide device monitoring
+* Raspberry Pi gateway deployment
+* ESP32-based lightweight monitoring
+
+## ⚠️ Security Note
+
+The VirusTotal API key should **never be hard-coded or committed to GitHub**.
+
+Use an environment variable instead:
+
+```text
+VIRUSTOTAL_API_KEY
+```
+
+If an API key has previously been committed to a public repository, it should be revoked and replaced.
+
+## 📌 Project Status
+
+The core DNS security engine and hybrid ML structure are implemented.
+
+Current architecture:
+
+```text
+DNS Engine
+   │
+   ├── DNS Queries
+   ├── TTL Analysis
+   ├── DGA Detection
+   ├── Fast-Flux Detection
+   ├── DNS Rebinding Detection
+   ├── CNAME Analysis
+   ├── Resolver Comparison
+   ├── VirusTotal
+   │
+   └── ML Model
+        ├── Feature Extraction
+        ├── Training
+        └── Prediction
+```
+
+## 👨‍💻 Repository
+
+**GitHub:** `AstroAms/hybrid_model`
+
+The repository contains the DNS implementation under the `dns/` directory, with the main engine and ML pipeline separated into their respective components.
